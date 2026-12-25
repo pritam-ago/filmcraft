@@ -20,7 +20,13 @@ impl Square {
 }
 
 impl Follower for Square {
-    fn follow(&self, what: &Follow, frame: &mut dyn FnMut(usize) -> Option<Frame>, cancel: &dyn Fn() -> bool, out: &mut dyn FnMut(usize, Matte)) -> Result<(), String> {
+    fn follow(
+        &self,
+        what: &Follow,
+        frame: &mut dyn FnMut(usize) -> Option<Frame>,
+        cancel: &dyn Fn() -> bool,
+        out: &mut dyn FnMut(usize, Matte),
+    ) -> Result<(), String> {
         // outwards from the click, as a video model works
         for i in (what.prompt..what.count).chain((0..what.prompt).rev()) {
             if cancel() {

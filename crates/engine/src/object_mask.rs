@@ -249,7 +249,13 @@ mod sam2 {
     }
 
     impl Follower for Sam2 {
-        fn follow(&self, what: &Follow, frame: &mut dyn FnMut(usize) -> Option<Frame>, cancel: &dyn Fn() -> bool, out: &mut dyn FnMut(usize, Matte)) -> Result<(), String> {
+        fn follow(
+            &self,
+            what: &Follow,
+            frame: &mut dyn FnMut(usize) -> Option<Frame>,
+            cancel: &dyn Fn() -> bool,
+            out: &mut dyn FnMut(usize, Matte),
+        ) -> Result<(), String> {
             let tracker = self.0.tracker().ok_or("this model can't follow objects")?;
             let prompt = Prompt { points: what.points.iter().map(|p| (p.at, p.include)).collect(), bbox: None, mask: None };
             let request = TrackRequest::single(0, what.count, vec![(i64::try_from(what.prompt).map_err(|e| e.to_string())?, prompt)]);

@@ -35,9 +35,9 @@ mod marker_edit;
 mod marker_export;
 mod marker_find;
 pub mod masks;
-pub mod object_mask;
 pub mod media_browser;
 pub mod media_pool;
+pub mod object_mask;
 
 use media_pool::OfflineChange;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1945,8 +1945,6 @@ mod locked_clip_edits_tests;
 #[cfg(test)]
 mod masks_tests;
 #[cfg(test)]
-mod object_mask_tests;
-#[cfg(test)]
 mod media_browser_tests;
 #[cfg(test)]
 mod media_test_util;
@@ -1966,6 +1964,8 @@ mod nest_editing_tests;
 mod nest_fidelity_tests;
 #[cfg(test)]
 mod nesting_tests;
+#[cfg(test)]
+mod object_mask_tests;
 #[cfg(test)]
 mod one_step_commands_tests;
 #[cfg(test)]

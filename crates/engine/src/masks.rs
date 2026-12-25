@@ -676,7 +676,14 @@ pub struct PendingTrack {
 }
 
 impl PendingTrack {
-    pub(crate) fn new(job: u64, label: &'static str, target: MaskSel, seq: filmcraft_project::ItemId, keys: Arc<Mutex<Vec<(Tick, MaskPath)>>>, epoch: u64) -> Self {
+    pub(crate) fn new(
+        job: u64,
+        label: &'static str,
+        target: MaskSel,
+        seq: filmcraft_project::ItemId,
+        keys: Arc<Mutex<Vec<(Tick, MaskPath)>>>,
+        epoch: u64,
+    ) -> Self {
         Self { job, label, target, seq, keys, applied: 0, epoch }
     }
 }
