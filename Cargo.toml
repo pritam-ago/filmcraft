@@ -100,6 +100,7 @@ craft-time = { version = "0.1.0", git = "https://github.com/storytold/craft-libs
 # Premiere project reader, onto craft-timeline's shared project.
 craft-prproj = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
 # Speech-to-text (Whisper transcription, the model catalogue and its consent-gated downloads).
+craft-trace = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
 craft-asr = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
 craft-captions = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
 craft-color = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }

@@ -35,6 +35,7 @@ mod marker_edit;
 mod marker_export;
 mod marker_find;
 pub mod masks;
+pub mod object_mask;
 pub mod media_browser;
 pub mod media_pool;
 
@@ -1943,6 +1944,8 @@ mod linked_trim_tests;
 mod locked_clip_edits_tests;
 #[cfg(test)]
 mod masks_tests;
+#[cfg(test)]
+mod object_mask_tests;
 #[cfg(test)]
 mod media_browser_tests;
 #[cfg(test)]

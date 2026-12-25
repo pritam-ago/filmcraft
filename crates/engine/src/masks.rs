@@ -29,7 +29,7 @@ pub struct MaskSel {
     pub mask: usize,
 }
 
-fn spec(id: &'static str, label: &'static str, params: &'static str, run: Run) -> CommandSpec {
+pub(crate) fn spec(id: &'static str, label: &'static str, params: &'static str, run: Run) -> CommandSpec {
     CommandSpec { id, label, menu: &[], shortcut: None, params, enabled: has_seq, run, journal: true, named: crate::commands::NamedKeys::NONE }
 }
 
@@ -114,7 +114,7 @@ fn vertex_path(v: &Value) -> Option<MaskPath> {
     Some(MaskPath { vertices, closed })
 }
 
-fn pt(v: &Value) -> Option<Vec2> {
+pub(crate) fn pt(v: &Value) -> Option<Vec2> {
     if let Some(a) = v.as_array() {
         return Some(Vec2::new(a.first()?.as_f64()?, a.get(1)?.as_f64()?));
     }
@@ -129,7 +129,7 @@ pub fn path_to_json(p: &MaskPath) -> Value {
 }
 
 /// Resolve the target clip (and its source size in pixels).
-fn target_clip(s: &Session, p: &Value) -> Result<ClipId> {
+pub(crate) fn target_clip(s: &Session, p: &Value) -> Result<ClipId> {
     if let Some(c) = clip_p(p, "clip") {
         return Ok(c);
     }
@@ -202,6 +202,12 @@ fn set_path_at(m: &mut Mask, t: Tick, path: MaskPath) {
 }
 
 fn add(s: &mut Session, p: &Value) -> Result<Value> {
+    create(s, p, None)
+}
+
+/// `masks.add`; with `merge` (a label and a key), the new mask shares one undo step with
+/// later edits under both.
+pub(crate) fn create(s: &mut Session, p: &Value, merge: Option<(&str, &str)>) -> Result<Value> {
     let clip = target_clip(s, p)?;
     let (w, h) = source_size(s, clip);
     let shape = str_p(p, "shape").unwrap_or("ellipse").to_ascii_lowercase();
@@ -228,7 +234,7 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let eff = p.get("effect").cloned();
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
-    let (ei, mi, name) = s.edit("Create Mask", move |pr, st| {
+    let make = move |pr: &mut filmcraft_project::Project, st: &mut crate::EditorState| {
         let q = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
         let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
         let ei = effect_index(&it.effects, eff.as_ref(), None, clip).ok_or_else(|| bad("masks.add", "no such effect on clip"))?;
@@ -246,7 +252,11 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
         st.selected_mask = Some(MaskSel { clip, effect: ei, mask: mi });
         st.selected_effect = None;
         Ok((ei, mi, name))
-    })?;
+    };
+    let (ei, mi, name) = match merge {
+        Some((label, key)) => s.edit_merged(label, key, make),
+        None => s.edit("Create Mask", make),
+    }?;
     Ok(json!({"clip": clip.0, "effect": ei, "mask": mi, "name": name}))
 }
 
@@ -653,6 +663,8 @@ pub(crate) fn target_param<'a>(e: &'a mut EffectInstance, p: &Value, pid: &str) 
 /// (one undo step for the whole track), see [`poll`].
 pub struct PendingTrack {
     pub job: u64,
+    /// The undo step's name.
+    label: &'static str,
     pub target: MaskSel,
     /// Sequence the clip lives in.
     pub seq: filmcraft_project::ItemId,
@@ -661,6 +673,17 @@ pub struct PendingTrack {
     applied: usize,
     /// `Session::document_epoch` when the job started; a different value means the project was replaced.
     epoch: u64,
+}
+
+impl PendingTrack {
+    pub(crate) fn new(job: u64, label: &'static str, target: MaskSel, seq: filmcraft_project::ItemId, keys: Arc<Mutex<Vec<(Tick, MaskPath)>>>, epoch: u64) -> Self {
+        Self { job, label, target, seq, keys, applied: 0, epoch }
+    }
+}
+
+/// The key every edit of one tracking job is merged under.
+pub(crate) fn merge_key(job: u64) -> String {
+    format!("mask-track-{job}")
 }
 
 /// Longest side of the frames the tracker works on (speed; the result is in clip pixels).
@@ -781,7 +804,7 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), run);
     s.jobs.push(job);
-    s.mask_jobs.push(PendingTrack { job: id, target: MaskSel { clip, effect: ei, mask: mi }, seq: seq_id, keys, applied: 0, epoch: s.document_epoch });
+    s.mask_jobs.push(PendingTrack::new(id, "Track Mask", MaskSel { clip, effect: ei, mask: mi }, seq_id, keys, s.document_epoch));
     let wait = crate::commands::bool_p(p, "wait").unwrap_or(false);
     if wait || cfg!(target_arch = "wasm32") {
         run();
@@ -793,7 +816,7 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"job": id, "frames": steps, "status": st}))
 }
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -832,8 +855,8 @@ pub fn poll(s: &mut Session) {
         if !new.is_empty() {
             let n_new = new.len();
             let pj = &s.mask_jobs[i];
-            let (target, seq_id, key) = (pj.target, pj.seq, format!("mask-track-{}", pj.job));
-            let r = s.edit_merged("Track Mask", &key, move |pr, _| {
+            let (label, target, seq_id, key) = (pj.label, pj.target, pj.seq, merge_key(pj.job));
+            let r = s.edit_merged(label, &key, move |pr, _| {
                 let q = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
                 let (_, it) = q.find_item_mut(target.clip).ok_or(filmcraft_edit::EditError::NoItem(target.clip))?;
                 let m = it.effects.get_mut(target.effect).and_then(|e| e.masks.get_mut(target.mask)).ok_or_else(|| bad("masks.track", "the mask is gone"))?;

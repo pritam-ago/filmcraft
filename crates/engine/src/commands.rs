@@ -4548,6 +4548,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::proxies::commands());
     v.extend(crate::project_manager::commands());
     v.extend(crate::masks::commands());
+    v.extend(crate::object_mask::commands());
     v.extend(crate::stabilizer::commands());
     #[cfg(not(target_arch = "wasm32"))]
     v.extend([
